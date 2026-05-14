@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard - Coordinaci&oacute; de Faltes</title>
+  
+  <!-- 1. Importem Tailwind CSS per al disseny visual -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- 2. Importem la font 'Inter' de Google Fonts per un disseny modern -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <script>
+    // Configurem Tailwind perque utilitzi la nova lletra
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- 3. Importem React i Babel -->
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans">
+  
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState } = React;
+
+    // Components SVG de les icones per substituir Lucide-react
+    const Search = ({className}) => (<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>);
+    const Filter = ({className}) => (<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>);
+    const CheckCircle = ({className}) => (<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>);
+    const XCircle = ({className}) => (<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>);
+    const Clock = ({className}) => (<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>);
+    const FileText = ({className}) => (<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>);
+    const Eye = ({className}) => (<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>);
+    const ShieldAlert = ({className}) => (<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>);
+    const Lock = ({className}) => (<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>);
+
+    // Dades simulades que vindrien de la base de dades
+    const dadesInicials = [
+      { id: 1, nom: 'Marc', cognoms: 'Garcia Pou', correu: 'mgarcia@institut.cat', cicle: 'CSDC', curs: '1r', hores: 'De 15:00 a 17:00', data: '2026-04-28', motiu: "Visita metge especialista. Adjunto justificant de l'hospital amb hora d'entrada i sortida.", estat: 'Pendent', teDocument: true },
+      { id: 2, nom: 'Laura', cognoms: 'Mart\xEDnez Soler', correu: 'lmartinez@institut.cat', cicle: 'CSSR', curs: '2n', hores: 'Tota la jornada', data: '2026-04-27', motiu: 'Problemes amb el transport p\xFAblic (vaga de trens).', estat: 'Pendent', teDocument: false },
+      { id: 3, nom: 'Pol', cognoms: 'Ruiz Vila', correu: 'pruiz@institut.cat', cicle: 'CMCS', curs: '1r', hores: 'Tota la jornada', data: '2026-04-26', motiu: 'Grip amb febre alta. Rep\xF2s domiciliari.', estat: 'Aprovat', teDocument: true, revisatPer: 'Administrador' },
+      { id: 4, nom: 'Aina', cognoms: 'Serra Font', correu: 'aserra@institut.cat', cicle: 'CMPF', curs: '2n', hores: 'Les dues primeres hores', data: '2026-04-25', motiu: 'He hagut de fer un tr\xE0mit personal.', estat: 'Rebutjat', teDocument: false, revisatPer: 'Tutor Cicle' },
+      { id: 5, nom: 'Jordi', cognoms: 'Costa Puig', correu: 'jcosta@institut.cat', cicle: 'CSDC', curs: '1r', hores: 'Tota la jornada', data: '2026-04-28', motiu: 'Renovaci\xF3 del DNI a comissaria.', estat: 'Pendent', teDocument: true },
+    ];
+
+    function App() {
+      // Estats del Login
+      const [usuariActiu, setUsuariActiu] = useState(null); // null = no ha iniciat sessio
+      const [dadesLogin, setDadesLogin] = useState({ usuari: '', contrasenya: '' });
+      const [errorLogin, setErrorLogin] = useState('');
+
+      // Estats del Dashboard
+      const [justificacions, setJustificacions] = useState(dadesInicials);
+      const [cerca, setCerca] = useState('');
+      const [filtreEstat, setFiltreEstat] = useState('Tots');
+      const [alumneSeleccionat, setAlumneSeleccionat] = useState(null);
+
+      // --- LOGICA DE LOGIN ---
+      const handleLogin = (e) => {
+        e.preventDefault();
+        // Aixo es una simulacio per a GitHub Pages. 
+        // En un entorn real, aqui cridariem a una base de dades o a Firebase.
+        if (dadesLogin.usuari === 'admin' && dadesLogin.contrasenya === '1234') {
+          setUsuariActiu({ nom: 'Administrador', inicials: 'AD' });
+          setErrorLogin('');
+        } else if (dadesLogin.usuari === 'tutor' && dadesLogin.contrasenya === '0000') {
+          setUsuariActiu({ nom: 'Tutor Cicle', inicials: 'TU' });
+          setErrorLogin('');
+        } else {
+          setErrorLogin('Usuari o contrasenya incorrectes.');
+        }
+      };
+
+      const handleLogout = () => {
+        setUsuariActiu(null);
+        setDadesLogin({ usuari: '', contrasenya: '' });
+      };
+
+      // Si no hi ha usuari loguejat, mostrem la pantalla de Login
+      if (!usuariActiu) {
+        return (
+          <div className="min-h-screen bg-slate-100 flex items-center justify-center p-4">
+            <div className="max-w-md w-full bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
+              <div className="bg-blue-600 p-6 text-center">
+                <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center mx-auto mb-4 shadow-inner">
+                  <ShieldAlert className="w-8 h-8 text-blue-600" />
+                </div>
+                <h2 className="text-2xl font-bold text-white">Acc&eacute;s Restringit</h2>
+                <p className="text-blue-100 text-sm mt-1">Intranet de Coordinaci&oacute;</p>
+              </div>
+              
+              <form onSubmit={handleLogin} className="p-8 space-y-6">
+                {errorLogin && (
+                  <div className="bg-red-50 text-red-600 p-3 rounded-lg text-sm font-medium border border-red-100 flex items-center">
+                    <XCircle className="w-5 h-5 mr-2" />
+                    {errorLogin}
+                  </div>
+                )}
+                
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">Usuari</label>
+                  <input 
+                    type="text" 
+                    value={dadesLogin.usuari}
+                    onChange={(e) => setDadesLogin({...dadesLogin, usuari: e.target.value})}
+                    className="w-full p-3 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    placeholder="Ex: admin"
+                    required
+                  />
+                </div>
+                
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">Contrasenya</label>
+                  <input 
+                    type="password" 
+                    value={dadesLogin.contrasenya}
+                    onChange={(e) => setDadesLogin({...dadesLogin, contrasenya: e.target.value})}
+                    className="w-full p-3 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    placeholder="••••"
+                    required
+                  />
+                </div>
+                
+                <button 
+                  type="submit" 
+                  className="w-full bg-blue-600 text-white font-medium py-3 rounded-lg hover:bg-blue-700 transition flex justify-center items-center"
+                >
+                  <Lock className="w-5 h-5 mr-2" />
+                  Iniciar Sessi&oacute;
+                </button>
+
+                <div className="text-xs text-slate-400 text-center mt-4 border-t pt-4">
+                  Dades de prova: admin / 1234
+                </div>
+              </form>
+            </div>
+          </div>
+        );
+      }
+
+
+      // --- LOGICA DEL DASHBOARD (Si la sessio esta iniciada) ---
+      
+      const totals = {
+        pendents: justificacions.filter(j => j.estat === 'Pendent').length,
+        aprovats: justificacions.filter(j => j.estat === 'Aprovat').length,
+        rebutjats: justificacions.filter(j => j.estat === 'Rebutjat').length,
+      };
+
+      const justificacionsFiltrades = justificacions.filter(j => {
+        const coincideixCerca = (j.nom + ' ' + j.cognoms).toLowerCase().includes(cerca.toLowerCase()) || 
+                                j.cicle.toLowerCase().includes(cerca.toLowerCase());
+        const coincideixEstat = filtreEstat === 'Tots' || j.estat === filtreEstat;
+        return coincideixCerca && coincideixEstat;
+      }).sort((a, b) => {
+        if (a.estat === 'Pendent' && b.estat !== 'Pendent') return -1;
+        if (b.estat === 'Pendent' && a.estat !== 'Pendent') return 1;
+        return new Date(b.data) - new Date(a.data);
+      });
+
+      const canviarEstat = (id, nouEstat) => {
+        setJustificacions(prev => 
+          prev.map(j => j.id === id ? { ...j, estat: nouEstat, revisatPer: usuariActiu.nom } : j)
+        );
+        setAlumneSeleccionat(null);
+      };
+
+      const getBadgeStyle = (estat) => {
+        switch(estat) {
+          case 'Pendent': return 'bg-amber-100 text-amber-800 border-amber-200';
+          case 'Aprovat': return 'bg-emerald-100 text-emerald-800 border-emerald-200';
+          case 'Rebutjat': return 'bg-red-100 text-red-800 border-red-200';
+          default: return 'bg-gray-100 text-gray-800 border-gray-200';
+        }
+      };
+
+      // URL d'exemple per simular un document adjunt (A la realitat seria el link del servidor)
+      const URL_DOCUMENT_SIMULAT = "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf";
+
+      return (
+        <div className="min-h-screen">
+          
+          {/* Barra de Navegacio Superior */}
+          <nav className="bg-white border-b border-slate-200 px-6 py-4 flex justify-between items-center sticky top-0 z-10">
+            <div className="flex items-center space-x-3">
+              <div className="bg-blue-600 p-2 rounded-lg">
+                <ShieldAlert className="w-6 h-6 text-white" />
+              </div>
+              <h1 className="text-xl font-bold text-slate-800 hidden sm:block">Panell de Coordinaci&oacute; - Faltes</h1>
+            </div>
+            
+            {/* Informació de l'Usuari Loguejat */}
+            <div className="flex items-center space-x-4">
+              <div className="text-right hidden sm:block">
+                <span className="block text-sm font-medium text-slate-700">Hola, {usuariActiu.nom}</span>
+                <button onClick={handleLogout} className="text-xs text-blue-600 hover:text-blue-800 hover:underline">Tancar sessi&oacute;</button>
+              </div>
+              <div className="w-10 h-10 bg-blue-100 border border-blue-200 rounded-full flex items-center justify-center font-bold text-blue-700" title={usuariActiu.nom}>
+                {usuariActiu.inicials}
+              </div>
+              {/* Boto de sortir per a mobils */}
+              <button onClick={handleLogout} className="sm:hidden p-2 text-slate-500 hover:text-red-500">
+                <XCircle className="w-6 h-6" />
+              </button>
+            </div>
+          </nav>
+
+          <main className="p-6 max-w-7xl mx-auto space-y-6">
+            
+            {/* Targetes d'Estadistiques */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex items-center space-x-4">
+                <div className="p-4 bg-amber-50 rounded-xl">
+                  <Clock className="w-8 h-8 text-amber-500" />
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-slate-500">Pendents de revisi&oacute;</p>
+                  <h2 className="text-3xl font-bold text-slate-800">{totals.pendents}</h2>
+                </div>
+              </div>
+              
+              <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex items-center space-x-4">
+                <div className="p-4 bg-emerald-50 rounded-xl">
+                  <CheckCircle className="w-8 h-8 text-emerald-500" />
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-slate-500">Faltes Justificades</p>
+                  <h2 className="text-3xl font-bold text-slate-800">{totals.aprovats}</h2>
+                </div>
+              </div>
+
+              <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex items-center space-x-4">
+                <div className="p-4 bg-red-50 rounded-xl">
+                  <XCircle className="w-8 h-8 text-red-500" />
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-slate-500">Faltes Rebutjades</p>
+                  <h2 className="text-3xl font-bold text-slate-800">{totals.rebutjats}</h2>
+                </div>
+              </div>
+            </div>
+
+            {/* Zona de controls (Cercador i Filtre) */}
+            <div className="bg-white p-4 rounded-xl shadow-sm border border-slate-100 flex flex-col sm:flex-row justify-between items-center gap-4">
+              <div className="relative w-full sm:w-96">
+                <Search className="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input 
+                  type="text" 
+                  placeholder="Cerca alumne o cicle..." 
+                  value={cerca}
+                  onChange={(e) => setCerca(e.target.value)}
+                  className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all"
+                />
+              </div>
+              <div className="flex items-center space-x-2 w-full sm:w-auto">
+                <Filter className="w-5 h-5 text-slate-400" />
+                <select 
+                  value={filtreEstat}
+                  onChange={(e) => setFiltreEstat(e.target.value)}
+                  className="w-full sm:w-auto px-4 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all cursor-pointer"
+                >
+                  <option value="Tots">Tots els estats</option>
+                  <option value="Pendent">Pendents</option>
+                  <option value="Aprovat">Aprovats</option>
+                  <option value="Rebutjat">Rebutjats</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Taula de Dades */}
+            <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 text-sm uppercase tracking-wider">
+                      <th className="p-4 font-semibold">Data</th>
+                      <th className="p-4 font-semibold">Alumne</th>
+                      <th className="p-4 font-semibold">Cicle / Curs</th>
+                      <th className="p-4 font-semibold">Document</th>
+                      <th className="p-4 font-semibold">Estat</th>
+                      <th className="p-4 font-semibold text-right">Accions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {justificacionsFiltrades.length > 0 ? (
+                      justificacionsFiltrades.map((item) => (
+                        <tr key={item.id} className="hover:bg-slate-50 transition-colors">
+                          <td className="p-4 text-sm text-slate-600 whitespace-nowrap">
+                            {new Date(item.data).toLocaleDateString('ca-ES')}
+                          </td>
+                          <td className="p-4">
+                            <div className="font-medium text-slate-800">{item.nom} {item.cognoms}</div>
+                            <div className="text-xs text-slate-500">{item.correu}</div>
+                          </td>
+                          <td className="p-4">
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-blue-50 text-blue-700 text-xs font-semibold border border-blue-100">
+                              {item.cicle} - {item.curs}
+                            </span>
+                          </td>
+                          <td className="p-4 text-center">
+                            {item.teDocument ? (
+                              /* Convertit a enllaç funcional (<a href="...">) */
+                              <a 
+                                href={URL_DOCUMENT_SIMULAT} 
+                                target="_blank" 
+                                rel="noopener noreferrer" 
+                                className="flex items-center space-x-1 text-blue-600 bg-blue-50 py-1 px-2 rounded-md w-max cursor-pointer hover:bg-blue-100 transition-colors" 
+                                title="Obrir document"
+                              >
+                                <FileText className="w-4 h-4" />
+                                <span className="text-xs font-medium">Adjunt</span>
+                              </a>
+                            ) : (
+                              <span className="text-xs text-slate-400 italic">Sense arxiu</span>
+                            )}
+                          </td>
+                          <td className="p-4">
+                            <div className="flex flex-col items-start gap-1">
+                              <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium border ${getBadgeStyle(item.estat)}`}>
+                                {item.estat}
+                              </span>
+                              {item.estat !== 'Pendent' && item.revisatPer && (
+                                <span className="text-[11px] text-slate-500 font-medium">
+                                  per {item.revisatPer}
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="p-4 text-right flex justify-end space-x-2">
+                            <button 
+                              onClick={() => setAlumneSeleccionat(item)}
+                              className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                              title="Veure detalls"
+                            >
+                              <Eye className="w-5 h-5" />
+                            </button>
+                            
+                            {item.estat === 'Pendent' && (
+                              <React.Fragment>
+                                <button 
+                                  onClick={() => canviarEstat(item.id, 'Aprovat')}
+                                  className="p-2 text-emerald-500 hover:bg-emerald-50 rounded-lg transition-colors"
+                                  title="Aprovar"
+                                >
+                                  <CheckCircle className="w-5 h-5" />
+                                </button>
+                                <button 
+                                  onClick={() => canviarEstat(item.id, 'Rebutjat')}
+                                  className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+                                  title="Rebutjar"
+                                >
+                                  <XCircle className="w-5 h-5" />
+                                </button>
+                              </React.Fragment>
+                            )}
+                          </td>
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td colSpan="7" className="p-8 text-center text-slate-500">
+                          No s'han trobat justificacions amb aquests filtres.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+          </main>
+
+          {/* Modal de Detalls */}
+          {alumneSeleccionat && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+              <div className="bg-white rounded-2xl shadow-xl max-w-lg w-full overflow-hidden animate-in fade-in zoom-in duration-200">
+                <div className="flex justify-between items-center p-6 border-b border-slate-100">
+                  <h3 className="text-xl font-bold text-slate-800">Detalls de la Justificaci&oacute;</h3>
+                  <button onClick={() => setAlumneSeleccionat(null)} className="text-slate-400 hover:text-slate-600">
+                    <XCircle className="w-6 h-6" />
+                  </button>
+                </div>
+                
+                <div className="p-6 space-y-4">
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <p className="text-sm text-slate-500 font-medium">Alumne</p>
+                      <p className="font-semibold text-slate-800">{alumneSeleccionat.nom} {alumneSeleccionat.cognoms}</p>
+                    </div>
+                    <div>
+                      <p className="text-sm text-slate-500 font-medium">Data Abs&egrave;ncia</p>
+                      <p className="font-semibold text-slate-800">{new Date(alumneSeleccionat.data).toLocaleDateString('ca-ES')}</p>
+                    </div>
+                    <div>
+                      <p className="text-sm text-slate-500 font-medium">Cicle i Curs</p>
+                      <p className="font-semibold text-slate-800">{alumneSeleccionat.cicle} - {alumneSeleccionat.curs}</p>
+                    </div>
+                    <div>
+                      <p className="text-sm text-slate-500 font-medium">Correu</p>
+                      <p className="font-semibold text-slate-800 text-sm">{alumneSeleccionat.correu}</p>
+                    </div>
+                    <div className="col-span-2 bg-slate-50 p-3 rounded-lg border border-slate-100 mt-2">
+                      <p className="text-sm text-slate-500 font-medium">Hores faltades</p>
+                      <p className="font-semibold text-slate-800">{alumneSeleccionat.hores}</p>
+                    </div>
+                  </div>
+
+                  <div className="pt-4 border-t border-slate-100">
+                    <p className="text-sm text-slate-500 font-medium mb-2">Motiu proporcionat per l'alumne:</p>
+                    <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 text-slate-700">
+                      {alumneSeleccionat.motiu}
+                    </div>
+                  </div>
+
+                  {alumneSeleccionat.teDocument && (
+                    <div className="pt-4">
+                      {/* Convertit a enllaç funcional (<a href="...">) */}
+                      <a 
+                        href={URL_DOCUMENT_SIMULAT} 
+                        target="_blank" 
+                        rel="noopener noreferrer" 
+                        className="w-full flex items-center justify-center space-x-2 bg-blue-50 text-blue-600 py-3 rounded-xl font-medium border border-blue-100 hover:bg-blue-100 transition-colors"
+                      >
+                        <FileText className="w-5 h-5" />
+                        <span>Obrir document adjunt (PDF/Imatge)</span>
+                      </a>
+                    </div>
+                  )}
+                </div>
+
+                {/* Accions al modal nomes si esta pendent */}
+                {alumneSeleccionat.estat === 'Pendent' ? (
+                  <div className="p-6 bg-slate-50 border-t border-slate-100 flex gap-4">
+                    <button 
+                      onClick={() => canviarEstat(alumneSeleccionat.id, 'Rebutjat')}
+                      className="flex-1 py-2.5 px-4 bg-white border border-red-200 text-red-600 rounded-xl font-medium hover:bg-red-50 transition-colors"
+                    >
+                      Rebutjar Falta
+                    </button>
+                    <button 
+                      onClick={() => canviarEstat(alumneSeleccionat.id, 'Aprovat')}
+                      className="flex-1 py-2.5 px-4 bg-emerald-600 text-white rounded-xl font-medium shadow-sm hover:bg-emerald-700 transition-colors"
+                    >
+                      Aprovar i Guardar
+                    </button>
+                  </div>
+                ) : (
+                  <div className="p-6 bg-slate-50 border-t border-slate-100 flex flex-col items-center justify-center space-y-2">
+                    <span className={`inline-flex items-center px-3 py-1.5 rounded-full text-sm font-medium border ${getBadgeStyle(alumneSeleccionat.estat)}`}>
+                      Aquesta falta ja ha estat {alumneSeleccionat.estat.toLowerCase()}
+                    </span>
+                    {alumneSeleccionat.revisatPer && (
+                      <span className="text-xs text-slate-500 font-medium">
+                        Revisada per: {alumneSeleccionat.revisatPer}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
